@@ -1,11 +1,11 @@
 from spacy.language import Language
 from spacy.tokens import Span
 
-from factclash.core.claims import ClaimExtractor
+from factclash.core.hypotheses import HypothesisExtractor
 
 
-class SentenceClaimExtractor(ClaimExtractor):
-    """Extract verifiable claims from text using spaCy linguistic heuristics."""
+class SentenceHypothesisExtractor(HypothesisExtractor):
+    """Extract verifiable hypotheses from text using spaCy linguistic heuristics for a unknown domain."""
 
     def __init__(self, nlp: Language) -> None:
         self.nlp = nlp
@@ -24,7 +24,7 @@ class SentenceClaimExtractor(ClaimExtractor):
 
         return sentences
 
-    def _is_verifiable_claim(self, sent: Span) -> bool:
+    def _is_verifiable_hypothesis(self, sent: Span) -> bool:
         text = sent.text.strip()
         if not text or text.endswith("?"):
             return False
@@ -42,15 +42,15 @@ class SentenceClaimExtractor(ClaimExtractor):
 
         return True
 
-    def extract_claims(self, text: list[str]) -> list[str]:
+    def extract_hypotheses(self, text: list[str]) -> list[str]:
         sentences = self.extract_sentences(text)
         if not sentences:
             return []
 
-        claims: list[str] = []
+        hypotheses: list[str] = []
         for doc in self.nlp.pipe(sentences):
             for sent in doc.sents:
-                if self._is_verifiable_claim(sent):
-                    claims.append(sent.text.strip())
+                if self._is_verifiable_hypothesis(sent):
+                    hypotheses.append(sent.text.strip())
 
-        return claims
+        return hypotheses

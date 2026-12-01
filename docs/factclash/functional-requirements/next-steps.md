@@ -11,7 +11,7 @@
 - **API:** a FastAPI app with one endpoint, `POST /api/v1/contradictions/nlp`. It validates the request (context blocks with their sources) and returns an analysis per block.
 - **Analyzer:** `NLPAnalyzer` sits behind the abstract `ContradictionAnalyzer` and an analyzer registry. It returns a fixed answer (`CONTRARY`, confidence 0.999). No detection runs yet.
 - **Domain model in code:** `Source` (with a reliability score), `Fact` (subject, statement, scope, validity window, evidence, fingerprint), `Evidence`, `Hypothesis`, `Premise` and a fact status history, following [reasoning.md](../domain-model/entities/reasoning.md).
-- **spaCy:** added, on `en_core_web_md` (switched from `en_core_web_sm` on 2026-11-28 for its word vectors). `adapters/claim_extraction/spacy_extractor.py` explores noun phrases, numbers and subjects but is not wired into the API yet. `api/nlp_model.py` loads the model once per process with `functools.lru_cache`.
+- **spaCy:** added, on `en_core_web_md` (switched from `en_core_web_sm` on 2026-11-28 for its word vectors). `adapters/hypothesis_extraction/spacy_extractor.py` explores noun phrases, numbers and subjects but is not wired into the API yet. `api/nlp_model.py` loads the model once per process with `functools.lru_cache`.
 - **Tooling:** uv, ruff and ty in pre-commit, pytest unit and integration tests.
 - **Code layout:** since 2026-11-24 (CD-37) the code sits in the layer layout of [overview.md](../solution-architecture-documents/overview.md): `core/`, `services/`, `adapters/`, `api/`.
 
@@ -24,12 +24,11 @@ It works in four stages. Each stage ships as its own release, with its own numbe
 ### 2.1 Watch: detect clashes
 
 - **In:** the context about to be sent to an LLM, as passages plus their source details.
-- **Steps:** check each sentence of each passage and skip the ones the rules can't read reliably (fragments, no subject, a pronoun with nothing earlier in the passage to point to, text cut mid-sentence, noisy text), recording why → turn the rest into claims (what it is about, what it says, any value, whether it is negated, and the condition of "if X then Y" claims) with spaCy rules → pair only the claims that talk about the same thing → screen each pair with rules (quantities, simple strict contradictions) → flag the pairs that clash.
-- **What a claim is:** the smallest piece of text that can be true or false on its own and that another text could contradict. It can be plain ("The cluster runs 3 replicas.") or conditional ("If traffic spikes, the cluster scales to 10."). Sentences that are not claims (greetings, questions, commands, hedges such as "might be running") stay with a claim as supporting text. A claim is not yet a Hypothesis: a Hypothesis is made from a claim when a clash is flagged.
-- **Same thing, by meaning:** pairing decides whether two claims are about the same thing by meaning, not by exact wording. It must still keep apart words that look alike but mean different things in a domain ("shall" / "should", "flammable" / "combustible").
-- **Why check sentences first:** FactClash gets passages, not whole documents, cut by someone else's retriever, parser or scraper. A wrong claim creates false clashes, so a sentence the rules can't read gives no claim, and the skip counts show when a costlier fallback is worth it.
+- **Steps:** check each sentence of each passage and skip the ones the rules can't read reliably (fragments, no subject, a pronoun with nothing earlier in the passage to point to, text cut mid-sentence, noisy text), recording why → turn the rest into hypotheses with spaCy rules (each hypothesis holds its subject, the original sentence as its statement, whether it is negated, the condition of "if X then Y" statements, and a confidence; hypotheses are grouped by the passage they came from) → pair only the hypotheses that talk about the same thing → screen each pair with rules (quantities, simple strict contradictions) → flag the pairs that clash.
+- **Same thing, by meaning:** pairing decides whether two hypotheses are about the same thing by meaning, not by exact wording. It must still keep apart words that look alike but mean different things in a domain ("shall" / "should", "flammable" / "combustible").
+- **Why check sentences first:** FactClash gets passages, not whole documents, cut by someone else's retriever, parser or scraper. A wrong hypothesis creates false clashes, so a sentence the rules can't read gives no hypothesis, and the skip counts show when a costlier fallback is worth it.
 - **Why pair first:** checking every passage against every other grows quadratically. 20 passages already make 190 pairs [2].
-- **Out:** the API answers without the clash. Each flagged clash sets the flag on its Hypothesis and leaves one monitor record: the two claims, their sources, the clash type, the score and how long each stage took.
+- **Out:** the API answers without the clash. Each flagged clash sets the flag on its Hypothesis and leaves one monitor record: the two hypotheses, their sources, the clash type, the score and how long each stage took.
 
 ### 2.2 Resolve: decide which side to trust
 
@@ -75,9 +74,9 @@ A first search (2026-11-21) found no packaged open-source tool that does all thr
 | # | When this is done, the code… | Size | Ticket |
 | --- | --- | --- | --- |
 | 0 | sits in the layer layout from [overview.md](../solution-architecture-documents/overview.md), with no change in behaviour and all tests green | S | CD-37 |
-| 1 | turns each passage of a request into claims (what it is about, what it says, any value, negation, the condition of if-then claims, the supporting sentences around them, its source) with spaCy rules, tested on the spec examples | M | CD-30 |
+| 1 | turns each passage of a request into hypotheses (its subject, the original sentence as the statement, negation, the condition of if-then statements, a confidence), grouped by passage with the passage's source id, with spaCy rules, tested on the spec examples | M | CD-30 |
 | 1b | skips the sentences the rules can't read reliably and says why, so the skip rate per reason can be counted | S | CD-38 |
-| 2 | pairs only the claims about the same thing, judged by meaning rather than exact wording, instead of every claim with every other | M | CD-31 |
+| 2 | pairs only the hypotheses about the same thing, judged by meaning rather than exact wording, instead of every hypothesis with every other | M | CD-31 |
 | 3 | flags quantity clashes ("3 replicas" vs "5 replicas") with a score | M | CD-9 |
 | 4 | flags strict contradictions ("running" vs "not running") with rules and a score | M | CD-4 |
 | 5 | runs the screener behind the endpoint, sets the flag on the Hypothesis and writes one monitor record per clash, with per-stage latency | M | CD-21, CD-22 |
@@ -102,20 +101,21 @@ LLM judge, NLI model, PostgreSQL store, Neo4j graph, MCP, online learning, authe
 
 ## 6. Decisions and open questions
 
-### Decisions (2026-11-21, 3 updated and 9–11 added 2026-11-25, 12 added 2026-11-28)
+### Decisions (2026-11-21, 3 updated and 9–11 added 2026-11-25, 12 added 2026-11-28, 13 added 2026-12-01)
 
 1. **Release order:** Watch ships first. The judge and the store come in the next release.
 2. **Models:** a cascade from cheap to expensive: rules, small task models (spaCy NER, a clash-type classifier), a small LLM for reasoning cases, and the large LLM judge. The smaller models learn from the judge's decisions. A tier is added only when measurements show the one below falls short.
-3. **Claim extraction:** spaCy rules first, then the small model. Each sentence is checked before extraction; sentences the rules can't read reliably are skipped with a reason and counted. An LLM fallback for skipped sentences (restore punctuation and grammar, then parse again; or ask one multiple-choice question about the ambiguous part) comes with the judge in v0.2.0, if the skip counts show it is needed. The LLM monitors and makes the final call, and its decisions train the small model.
+3. **Hypothesis extraction:** spaCy rules first, then the small model. Each sentence is checked before extraction; sentences the rules can't read reliably are skipped with a reason and counted. An LLM fallback for skipped sentences (restore punctuation and grammar, then parse again; or ask one multiple-choice question about the ambiguous part) comes with the judge in v0.2.0, if the skip counts show it is needed. The LLM monitors and makes the final call, and its decisions train the small model.
 4. **Strict screener:** rules for simple cases first, an NLI model next.
 5. **Evaluation:** well-known public benchmarks, chosen after research, plus the small model's learning curve over time.
 6. **Storage:** PostgreSQL with pgvector for context, facts, premises, hypotheses and similarity retrieval. In parallel, a GraphRAG over verified facts in Neo4j.
 7. **Source reliability:** set by the caller from data they already have, such as their retrieval system's score. FactClash uses it to weight its decisions.
 8. **GraphRAG demo client:** in scope.
-9. **Claims:** plain and conditional claims both in v0.1.0. A claim records negation. Claim is its own type; a Hypothesis is made from a claim when a clash is flagged.
+9. **Hypotheses:** the extractor turns plain and conditional statements straight into Hypotheses, which record negation.
 10. **Same subject:** decided by meaning in v0.1.0 (CD-31), not by text rules, because text rules have too many edge cases.
 11. **Sentence checks:** the checks that need no number (root is not a verb, no subject, pronoun subject with nothing before it, cut mid-sentence, words the parser couldn't classify) and the ones with a threshold (sentence length, share of lowercase letters, out-of-vocabulary rate). Thresholds come from measurement, never from a guess.
-12. **spaCy model:** `en_core_web_md` from CD-30 on, replacing `en_core_web_sm`, because `sm` ships no word vectors and the claim tests use a similarity check. Whether `md`'s vectors are good enough for matching claims by meaning is still measured in CD-31.
+12. **spaCy model:** `en_core_web_md` from CD-30 on, replacing `en_core_web_sm`, because `sm` ships no word vectors and the extraction tests use a similarity check. Whether `md`'s vectors are good enough for matching hypotheses by meaning is still measured in CD-31.
+13. **Extraction fields:** a hypothesis from text records its subject, the original sentence as its statement, whether it is negated, the condition of "if X then Y" statements, and a confidence between 0 and 1. Hypotheses are grouped by passage, and each passage holds its source id and source metadata. Hedged sentences ("might be running") become hypotheses too; a later step scores them low.
 
 ### Still open
 
@@ -127,7 +127,7 @@ LLM judge, NLI model, PostgreSQL store, Neo4j graph, MCP, online learning, authe
 - Which tiers earn their place: does the classifier leave enough hard cases to justify a small LLM?
 - Gate thresholds (sentence length, share of lowercase letters, unclassified words): CD-38's starting values come from a handful of passages. What are they on real data (CD-10's dataset)?
 - The out-of-vocabulary check needs word vectors, which `en_core_web_md` has (decision 12). Which out-of-vocabulary rate counts as too high? (CD-38's measurement.)
-- Is `en_core_web_md` good enough for matching claims by meaning (CD-31), or does it need the large model or a sentence-embedding model? To be measured on pairs that look alike but must stay apart ("shall" / "should", "flammable" / "combustible", "is running" / "is not running").
+- Is `en_core_web_md` good enough for matching hypotheses by meaning (CD-31), or does it need the large model or a sentence-embedding model? To be measured on pairs that look alike but must stay apart ("shall" / "should", "flammable" / "combustible", "is running" / "is not running").
 - Beam-search NER: worth configuring when we train our own NER (CD-36, v0.3.0), so the gate can use entity confidence?
 - Pronoun subjects ("It must be renewed every 90 days."): a single passage can't say what "it" is, so v0.1.0 skips them. Could a request carry the passage before it?
 

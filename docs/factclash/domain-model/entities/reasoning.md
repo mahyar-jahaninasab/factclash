@@ -82,7 +82,7 @@ Verification is an entity. Each record is one run of a Verification Policy versi
 | policy_version | Number | Exact policy version applied |
 | verification_type | Category | `automated`, `manual`, `external`, `experimental` |
 | evidence_ids | List of references to Evidence | Evidence evaluated |
-| result | Category | `passed`, `conditional` (holds only under some conditions), `failed` (evidence contradicts the claim), `inconclusive` (policy not satisfied) |
+| result | Category | `passed`, `conditional` (holds only under some conditions), `failed` (evidence contradicts the proposition), `inconclusive` (policy not satisfied) |
 | confidence | Number | Confidence of the result, 0–1 |
 | verified_at | DateTime | When it ran |
 | verified_by | Reference to User / Agent / System | Actor or system that ran it |
@@ -228,7 +228,7 @@ stateDiagram-v2
 
 **Rules**
 
-* `statement` and `scope` are immutable. To change the claim, propose a new Hypothesis.
+* `statement` and `scope` are immutable. To change the proposition, propose a new Hypothesis.
 * An `inconclusive` Verification leaves the Hypothesis `proposed`.
 * A conclusion that depends on a Hypothesis is conditional and MUST NOT be stored as a Fact.
 * Contradictions are checked only on Hypotheses: before a Hypothesis becomes a Premise, it is compared with the active Premises, and every contradiction found is recorded in `contradicting_premise_ids`.

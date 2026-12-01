@@ -9,6 +9,38 @@ The main three source of contradictions are:
 - Change of policy within a company. For instance in a certain timestamp the policy of the company was X but now it turned into Y for some certain conditions
 - Retrieval Error: The retrieval mechanism actually retrieved False information that can potentially cause contradiction with True information that is retrieved.
 
+## How a text moves through FactClash
+
+```mermaid
+flowchart TD
+    A["Caller sends context blocks:<br/>passages plus their source"] --> B["API checks the request<br/>and turns it into domain objects"]
+    B --> C{"Can the rules read<br/>this sentence?"}
+    C -->|no| S["Skipped, with the reason counted"]
+    C -->|yes| D{"Is it a hypothesis?"}
+    D -->|"greeting, question, command"| N["No hypothesis"]
+    D -->|"plain, conditional or hedged"| E["Hypothesis (proposed): subject, statement,<br/>negated, condition, confidence"]
+    E --> P["Passage: source id and its hypotheses"]
+    P --> Q["Pairing: hypotheses about the same subject,<br/>judged by meaning"]
+    Q --> R{"Screeners:<br/>quantity and strict"}
+    R -->|no clash| OK["Nothing to report"]
+    R -->|clash| H["The clashing hypotheses<br/>get their flag"]
+    H --> M["Monitor record: both hypotheses, sources,<br/>clash type, score, time per step"]
+    M --> Z["API answers the caller<br/>without the clash"]
+
+    S -.->|"v0.2.0, if the counts call for it"| FB["LLM fallback repairs the sentence"]
+    FB -.-> D
+    R -.->|"v0.2.0: unsure pairs"| J{"LLM judge: contradiction,<br/>update over time, or condition?"}
+    J -.-> T["Side to trust, with the reason:<br/>Hypothesis with its Premises and Evidence"]
+    T -.-> F["confirmed: becomes a Fact"]
+    T -.-> PR["adopted: becomes a Premise"]
+    T -.-> X["refuted: kept with the reason,<br/>never deleted"]
+    T -.->|v0.2.0| DB[("PostgreSQL + pgvector")]
+    F -.->|v0.3.0| G[("Neo4j graph of verified facts,<br/>served to RAG over HTTP and MCP")]
+    DB -.->|v0.4.0| L["Small model learns from<br/>stored judge decisions"]
+```
+
+Solid arrows are v0.1.0 (Watch), which is being built now: hypothesis extraction is in progress, and pairing, the screeners and the monitor come next. Dotted arrows are later releases: v0.2.0 (Resolve and store), v0.3.0 (Remember) and v0.4.0 (Learn). Hedged sentences such as "might be running" become hypotheses and are scored low later. A worked example with two passages is in [overview.md](docs/factclash/solution-architecture-documents/overview.md#4-one-request-end-to-end-v010), and the entities are defined in [reasoning.md](docs/factclash/domain-model/entities/reasoning.md).
+
 ## Quick start
 
 ```shell

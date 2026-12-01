@@ -149,6 +149,15 @@ class Hypothesis(BaseModel):
         frozen=True,
         description="Non-temporal context in which the proposition would hold. Immutable",
     )
+    negated: bool = Field(
+        default=False,
+        description="True when the statement is negated, otherwise false/unknown.",
+    )
+    condition: str | None = Field(
+        default=None,
+        description="Conditional clause ('if' / scope trigger) kept separate from the core assertion.",
+        examples=["traffic spikes", None],
+    )
     sensitivity: FactSensitivity = Field(description="Access classification level")
     confidence: Optional[float] = Field(
         default=None,
@@ -190,4 +199,25 @@ class Premise(BaseModel):
     created_at: datetime = Field(description="Timestamp when the Premise was recorded")
     created_by: SourceType = Field(
         description="Actor (User / Agent / System) who adopted the Premise"
+    )
+
+
+class Passage(BaseModel):
+    """Source passage container grouping extracted hypotheses and provenance metadata."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    source_id: str = Field(
+        ...,
+        min_length=1,
+        description="Identifier for the source document/passage origin (e.g., 'A').",
+        examples=["A"],
+    )
+    hypotheses: list[Hypothesis] = Field(
+        default_factory=list,
+        description="Hypotheses extracted from this passage.",
+    )
+    source_metadata: dict[str, float | str] = Field(
+        default_factory=dict,
+        description="Arbitrary provenance metadata for the source passage (e.g., document title, URL, timestamp).",
     )

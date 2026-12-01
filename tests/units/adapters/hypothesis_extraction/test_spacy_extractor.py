@@ -1,7 +1,7 @@
 import pytest
 import spacy
 
-from factclash.adapters.claim_extraction.spacy_extractor import SentenceClaimExtractor
+from factclash.adapters.hypothesis_extraction.spacy_extractor import SentenceHypothesisExtractor
 
 
 @pytest.fixture(scope="module")
@@ -10,7 +10,7 @@ def nlp():
     return model
 
 
-def test_claim_inheritence_of_id_source(nlp):
+def test_hypothesis_inheritence_of_id_source(nlp):
 
     passages = [
         "Hello, this note covers the payments cluster. ",
@@ -21,20 +21,20 @@ def test_claim_inheritence_of_id_source(nlp):
         "Please check the dashboard before deploying.",
     ]
 
-    expected_claims = [
+    expected_hypotheses = [
         "The cluster runs 3 replicas.",
         "Server srv-prod-01 is running.",
         "If traffic spikes, the cluster scales to 10.",
         "The nightly backup might be running late. ",
     ]
 
-    claim_break = SentenceClaimExtractor(nlp)
-    claims = claim_break.extract_claims(passages)
-    actual_claims = [nlp(text) for text in claims]
-    extracted_claims = [nlp(text) for text in expected_claims]
+    hypothesis_break = SentenceHypothesisExtractor(nlp)
+    hypotheses = hypothesis_break.extract_hypotheses(passages)
+    actual_hypotheses = [nlp(text) for text in hypotheses]
+    extracted_hypotheses = [nlp(text) for text in expected_hypotheses]
 
-    assert len(expected_claims) == len(claims)
+    assert len(expected_hypotheses) == len(hypotheses)
 
-    for claim in actual_claims:
-        best = max(extracted_claims, key=lambda d: claim.similarity(d))
-        assert claim.similarity(best) > 0.9
+    for hypothesis in actual_hypotheses:
+        best = max(extracted_hypotheses, key=lambda d: hypothesis.similarity(d))
+        assert hypothesis.similarity(best) > 0.9
