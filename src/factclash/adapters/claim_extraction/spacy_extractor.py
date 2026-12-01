@@ -1,62 +1,56 @@
-# NLP-based Text Analytics
-
-import spacy
 from spacy.language import Language
+from spacy.tokens import Span
 
 from factclash.core.claims import ClaimExtractor
 
 
-class SpacyClaimExtractor(ClaimExtractor):
-    def __init__(self, model: Language):
-        self.model = model
+class SentenceClaimExtractor(ClaimExtractor):
+    """Extract verifiable claims from text using spaCy linguistic heuristics."""
 
-    def break_into_claims(self, data: list[str]) -> list[str]:
-        return data
+    def __init__(self, nlp: Language) -> None:
+        self.nlp = nlp
 
+    def extract_sentences(self, text: list[str]) -> list[str]:
+        cleaned_chunks = [chunk.strip() for chunk in text if chunk and chunk.strip()]
+        if not cleaned_chunks:
+            return []
 
-# Exploration script: runs only with `python -m`, never on import.
-if __name__ == "__main__":
-    # Load English tokenizer, tagger, parser and NER
-    nlp = spacy.load("en_core_web_md")
+        sentences: list[str] = []
+        for doc in self.nlp.pipe(cleaned_chunks):
+            for sent in doc.sents:
+                stripped = sent.text.strip()
+                if stripped:
+                    sentences.append(stripped)
 
-    # Process whole documents
-    text = (
-        "When Sebastian Thrun started working on self-driving cars at one"
-        "Google in 2007, few people outside of the company took him "
-        "seriously. “I can tell you very senior CEOs of major American "
-        "car companies would shake my hand and turn away because I wasn’t "
-        "worth talking to,” said Thrun, in an interview with Recode earlier "
-        "this week."
-    )
-    doc = nlp(text)
+        return sentences
 
-    # Analyze syntax
-    print("Noun phrases:", [chunk.text for chunk in doc.noun_chunks])
-    print("--------------")
+    def _is_verifiable_claim(self, sent: Span) -> bool:
+        text = sent.text.strip()
+        if not text or text.endswith("?"):
+            return False
 
-    # 1. Detect numbers using spaCy's built-in token attribute
-    print(
-        "Numbers (via token.like_num):", [token.text for token in doc if token.like_num]
-    )
+        if any(token.pos_ == "INTJ" for token in sent):
+            return False
 
-    # 2. Detect numbers/dates via Named Entity Recognition (NER)
-    print(
-        "Numeric Entities (Date/Cardinal/etc.):",
-        [
-            (entity.text, entity.label_)
-            for entity in doc.ents
-            if entity.label_ in {"DATE", "CARDINAL", "MONEY", "PERCENT"}
-        ],
-    )
+        root = sent.root
 
-    doc = nlp("Autonomous cars shift insurance liability toward manufacturers.")
+        has_subject = any(
+            child.dep_ in ("nsubj", "nsubjpass", "expl") for child in root.children
+        )
+        if not has_subject and root.tag_ == "VB":
+            return False
 
-    # Extract full noun phrases
-    print("Noun phrases:", [chunk.text for chunk in doc.noun_chunks])
-    # Output: ['Autonomous cars', 'insurance liability', 'manufacturers']
+        return True
 
-    # Find the main action (ROOT) and its subject
-    for token in doc:
-        if token.dep_ == "nsubj":
-            print(f"Subject: {token.text} | Action: {token.head.text}")
-    # Output: Subject: cars | Action: shift
+    def extract_claims(self, text: list[str]) -> list[str]:
+        sentences = self.extract_sentences(text)
+        if not sentences:
+            return []
+
+        claims: list[str] = []
+        for doc in self.nlp.pipe(sentences):
+            for sent in doc.sents:
+                if self._is_verifiable_claim(sent):
+                    claims.append(sent.text.strip())
+
+        return claims

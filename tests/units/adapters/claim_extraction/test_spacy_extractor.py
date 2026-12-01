@@ -1,7 +1,7 @@
 import pytest
 import spacy
 
-from factclash.adapters.claim_extraction.spacy_extractor import SpacyClaimExtractor
+from factclash.adapters.claim_extraction.spacy_extractor import SentenceClaimExtractor
 
 
 @pytest.fixture(scope="module")
@@ -25,10 +25,11 @@ def test_claim_inheritence_of_id_source(nlp):
         "The cluster runs 3 replicas.",
         "Server srv-prod-01 is running.",
         "If traffic spikes, the cluster scales to 10.",
+        "The nightly backup might be running late. ",
     ]
 
-    claim_break = SpacyClaimExtractor(nlp)
-    claims = claim_break.break_into_claims(passages)
+    claim_break = SentenceClaimExtractor(nlp)
+    claims = claim_break.extract_claims(passages)
     actual_claims = [nlp(text) for text in claims]
     extracted_claims = [nlp(text) for text in expected_claims]
 
