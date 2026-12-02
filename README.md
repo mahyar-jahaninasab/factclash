@@ -18,7 +18,7 @@ flowchart TD
     C -->|no| S["Skipped, with the reason counted"]
     C -->|yes| D{"Is it a hypothesis?"}
     D -->|"greeting, question, command"| N["No hypothesis"]
-    D -->|"plain, conditional or hedged"| E["Hypothesis (proposed): subject, statement,<br/>negated, condition, confidence"]
+    D -->|"plain, conditional or hedged"| E["Hypothesis (proposed): subject, statement,<br/>negated, condition, source id, score"]
     E --> P["Passage: source id and its hypotheses"]
     P --> Q["Pairing: hypotheses about the same subject,<br/>judged by meaning"]
     Q --> R{"Screeners:<br/>quantity and strict"}

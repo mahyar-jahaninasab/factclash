@@ -74,7 +74,7 @@ A first search (2026-11-21) found no packaged open-source tool that does all thr
 | # | When this is done, the code… | Size | Ticket |
 | --- | --- | --- | --- |
 | 0 | sits in the layer layout from [overview.md](../solution-architecture-documents/overview.md), with no change in behaviour and all tests green | S | CD-37 |
-| 1 | turns each passage of a request into hypotheses (its subject, the original sentence as the statement, negation, the condition of if-then statements, a confidence), grouped by passage with the passage's source id, with spaCy rules, tested on the spec examples | M | CD-30 |
+| 1 | turns each passage of a request into hypotheses (its subject, the original sentence as the statement, negation, the condition of if-then statements, its source id and the source's score), grouped by passage with the passage's source id, with spaCy rules, tested on the spec examples | M | CD-30 |
 | 1b | skips the sentences the rules can't read reliably and says why, so the skip rate per reason can be counted | S | CD-38 |
 | 2 | pairs only the hypotheses about the same thing, judged by meaning rather than exact wording, instead of every hypothesis with every other | M | CD-31 |
 | 3 | flags quantity clashes ("3 replicas" vs "5 replicas") with a score | M | CD-9 |
@@ -115,7 +115,7 @@ LLM judge, NLI model, PostgreSQL store, Neo4j graph, MCP, online learning, authe
 10. **Same subject:** decided by meaning in v0.1.0 (CD-31), not by text rules, because text rules have too many edge cases.
 11. **Sentence checks:** the checks that need no number (root is not a verb, no subject, pronoun subject with nothing before it, cut mid-sentence, words the parser couldn't classify) and the ones with a threshold (sentence length, share of lowercase letters, out-of-vocabulary rate). Thresholds come from measurement, never from a guess.
 12. **spaCy model:** `en_core_web_md` from CD-30 on, replacing `en_core_web_sm`, because `sm` ships no word vectors and the extraction tests use a similarity check. Whether `md`'s vectors are good enough for matching hypotheses by meaning is still measured in CD-31.
-13. **Extraction fields:** a hypothesis from text records its subject, the original sentence as its statement, whether it is negated, the condition of "if X then Y" statements, and a confidence between 0 and 1. Hypotheses are grouped by passage, and each passage holds its source id and source metadata. Hedged sentences ("might be running") become hypotheses too; a later step scores them low.
+13. **Extraction fields:** a hypothesis from text records its subject, the original sentence as its statement, whether it is negated, the condition of "if X then Y" statements, the id of the source block it came from, and the source's own score when the caller sends one. A hypothesis has no confidence of its own; its status carries its lifecycle. Hypotheses are grouped by passage, and each passage holds its source id and source metadata. Hedged sentences ("might be running") become hypotheses too; a later step scores them low.
 
 ### Still open
 

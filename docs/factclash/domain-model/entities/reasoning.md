@@ -177,7 +177,7 @@ stateDiagram-v2
 
 A Hypothesis is a single proposition that has not been verified yet. The system tests it by linking Facts that support or contradict it, and it may run a Verification on it.
 
-A Hypothesis may carry an internal `confidence`, but that score only ranks hypotheses. It never verifies one.
+A Hypothesis has no confidence of its own. Its `status` carries its lifecycle, and only a Verification moves it to another state, by checking the Verification's result against a threshold. The `score` it carries is the source's own accuracy estimate, as the caller sent it; it never verifies a Hypothesis.
 
 A Hypothesis becomes a Fact only through `promote_hypothesis`, which requires a passed Verification, or a `conditional` one when the rule below allows it.
 
@@ -192,15 +192,17 @@ Verification decides what a Hypothesis becomes:
 
 | Field | Type | Description |
 | --- | --- | --- |
-| id | Unique ID | Unique identifier |
+| id | Unique ID | Unique identifier, assigned when the Hypothesis is proposed |
+| source_id | Reference to Source | The source block the statement came from (the id of the request's context block, same as its Passage) |
 | subject | Reference or Text | What the Hypothesis is about |
-| statement | Text | The proposition. Immutable |
-| scope | Struct | Context in which it would hold |
-| sensitivity | Category | Access classification |
-| confidence | Number / Null | Current internal estimate, 0–1. Used for ranking, not for verification |
-| status | Category | `proposed`, `confirmed`, `adopted`, `refuted`, `abandoned` |
+| statement | Text | The proposition, as written in the source sentence. Immutable |
+| negated | Boolean | True when the statement is negated. Default false |
+| condition | Text / Null | The "if" part of a conditional statement, kept apart from the proposition |
+| sensitivity | Category | Access classification (ABAC) |
+| score | Number / Null | The source's own accuracy estimate, copied from the request's metadata. Null when the caller sends none |
+| status | Category | `proposed`, `confirmed`, `adopted`, `refuted`, `abandoned`. Starts as `proposed` |
 | created_at | DateTime | Creation timestamp |
-| created_by | Reference to User / Agent / System | Who proposed it |
+| created_by | Reference to User / Agent / System | Where the statement came from. From a request's source type: retrieval and search → System, generation → Agent, prompt → User |
 
 ## Lifecycle
 
@@ -228,7 +230,7 @@ stateDiagram-v2
 
 **Rules**
 
-* `statement` and `scope` are immutable. To change the proposition, propose a new Hypothesis.
+* `statement` is immutable. To change the proposition, propose a new Hypothesis.
 * An `inconclusive` Verification leaves the Hypothesis `proposed`.
 * A conclusion that depends on a Hypothesis is conditional and MUST NOT be stored as a Fact.
 * Contradictions are checked only on Hypotheses: before a Hypothesis becomes a Premise, it is compared with the active Premises, and every contradiction found is recorded in `contradicting_premise_ids`.
@@ -239,7 +241,6 @@ stateDiagram-v2
 | --- | --- | --- | --- | --- |
 | propose_hypothesis | hypothesis | create | No | Create a Hypothesis in `proposed` |
 | link_fact | hypothesis | alter | Yes | Add a Fact as supporting or contradicting evidence |
-| update_confidence | hypothesis | alter | Yes | Change the internal confidence estimate |
 | promote_hypothesis | fact | create | No | Create a Fact from a passed Verification and set the Hypothesis to `confirmed` |
 | adopt_as_premise | premise | create | No | Create a Premise from a conditional Verification, record the Premises it contradicts, and set the Hypothesis to `adopted` |
 | refute_hypothesis | hypothesis | alter | No | Move to `refuted` |
@@ -332,3 +333,5 @@ stateDiagram-v2
 
 * Who decides whether a Hypothesis is "enough on its own to make a decision": the Verification Policy, or the caller?
 * Which Verification Policy does factclash use to fact-check a Hypothesis: which evidence types, how many sources, what minimum reliability?
+* Should a Hypothesis's `score` drop with the conversation turn its text was generated in (`turn_number`)? Long LLM generations lose accuracy, but the rule (by how much, relative to what) is not decided.
+* What `sensitivity` does a Hypothesis get when the request says nothing about access?
