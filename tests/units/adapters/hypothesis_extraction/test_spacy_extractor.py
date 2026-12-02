@@ -1,7 +1,9 @@
 import pytest
 import spacy
 
-from factclash.adapters.hypothesis_extraction.spacy_extractor import SentenceHypothesisExtractor
+from factclash.adapters.hypothesis_extraction.spacy_extractor import (
+    SentenceHypothesisExtractor,
+)
 
 
 @pytest.fixture(scope="module")

@@ -39,5 +39,3 @@ class NLPAnalyzer(ContradictionAnalyzer):
             )
 
         return ContradictionAnalysisCollection(blocks=analysis_collection)
-
-    
