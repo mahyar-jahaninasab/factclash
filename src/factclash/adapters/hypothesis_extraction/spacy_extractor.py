@@ -1,17 +1,21 @@
 from spacy.language import Language
 from spacy.tokens import Span
 
-from factclash.core.hypotheses import HypothesisExtractor
+from factclash.core.hypotheses import HypothesisExtractor, HypothesisParts
 
 
 class SentenceHypothesisExtractor(HypothesisExtractor):
-    """Extract verifiable hypotheses from text using spaCy linguistic heuristics for a unknown domain."""
+    """Extract verifiable hypotheses from domain-agnostic text passages using spaCy linguistic heuristics."""
+
+    CONDITION_MARKERS: frozenset[str] = frozenset(
+        {"if", "unless", "when", "whenever", "provided", "assuming"}
+    )
 
     def __init__(self, nlp: Language) -> None:
         self.nlp = nlp
 
-    def extract_sentences(self, text: list[str]) -> list[str]:
-        cleaned_chunks = [chunk.strip() for chunk in text if chunk and chunk.strip()]
+    def extract_sentences(self, texts: list[str]) -> list[str]:
+        cleaned_chunks = [chunk.strip() for chunk in texts if chunk and chunk.strip()]
         if not cleaned_chunks:
             return []
 
@@ -33,7 +37,6 @@ class SentenceHypothesisExtractor(HypothesisExtractor):
             return False
 
         root = sent.root
-
         has_subject = any(
             child.dep_ in ("nsubj", "nsubjpass", "expl") for child in root.children
         )
@@ -42,15 +45,67 @@ class SentenceHypothesisExtractor(HypothesisExtractor):
 
         return True
 
-    def extract_hypotheses(self, text: list[str]) -> list[str]:
-        sentences = self.extract_sentences(text)
-        if not sentences:
+    def _analyze_span(self, sent: Span) -> HypothesisParts:
+        original_sentence = sent.text.strip()
+        subject: str | None = None
+        negated: bool = False
+        condition: str | None = None
+        excluded_indices: set[int] = set()
+
+        root = sent.root
+
+        for child in root.children:
+            if child.dep_ in ("nsubj", "nsubjpass", "expl") and subject is None:
+                subtree = list(child.subtree)
+                subject = "".join(t.text_with_ws for t in subtree).strip()
+                excluded_indices.update(t.i for t in subtree)
+
+            elif child.dep_ == "neg":
+                negated = True
+                excluded_indices.add(child.i)
+
+            elif child.dep_ == "advcl" and condition is None:
+                markers = [t.text.lower() for t in child.children if t.dep_ == "mark"]
+                if any(m in self.CONDITION_MARKERS for m in markers):
+                    subtree = list(child.subtree)
+                    condition = "".join(t.text_with_ws for t in subtree).strip(" ,.")
+                    excluded_indices.update(t.i for t in subtree)
+
+        if not negated:
+            for token in sent:
+                if token.i in excluded_indices:
+                    continue
+                if token.dep_ == "neg" or (
+                    token.dep_ == "det" and token.text.lower() == "no"
+                ):
+                    negated = True
+                    excluded_indices.add(token.i)
+                    break
+
+        return HypothesisParts(
+            subject=subject,
+            negated=negated,
+            condition=condition,
+            statement=original_sentence,
+        )
+
+    def analyze_sentence(self, sentence: str) -> HypothesisParts:
+        cleaned = sentence.strip()
+        doc = self.nlp(cleaned)
+        sents = list(doc.sents)
+        if not sents:
+            return HypothesisParts(statement=cleaned)
+        return self._analyze_span(sents[0])
+
+    def extract_hypotheses(self, texts: list[str]) -> list[HypothesisParts]:
+        cleaned_chunks = [chunk.strip() for chunk in texts if chunk and chunk.strip()]
+        if not cleaned_chunks:
             return []
 
-        hypotheses: list[str] = []
-        for doc in self.nlp.pipe(sentences):
+        hypotheses: list[HypothesisParts] = []
+        for doc in self.nlp.pipe(cleaned_chunks):
             for sent in doc.sents:
                 if self._is_verifiable_hypothesis(sent):
-                    hypotheses.append(sent.text.strip())
+                    hypotheses.append(self._analyze_span(sent))
 
         return hypotheses
