@@ -1,9 +1,9 @@
 import hashlib
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Optional
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
 
@@ -11,9 +11,15 @@ from factclash.core.helpers import _normalize_text, _utc_iso
 
 
 class SourceType(Enum):
+    """Where a statement came from.
+
+    The API's source types map onto it: retrieval and search -> SYSTEM,
+    generation -> AGENT, prompt -> USER.
+    """
+
     USER = "user"
     AGENT = "agent"
-    RETRIEVAL = "retrieval"
+    SYSTEM = "system"
 
 
 class FactSensitivity(Enum):
@@ -55,7 +61,7 @@ class PremiseStatus(Enum):
 class Source(BaseModel):
     id: UUID = Field(description="Unique identifier for the source")
     source_type: SourceType = Field(
-        description="Category of the source (user, agent, retrieval)"
+        description="Category of the source (user, agent, system)"
     )
     name: str = Field(description="Display name of the source")
     reliability: float = Field(description="Assessed reliability score of the source")
@@ -139,31 +145,48 @@ class Evidence(BaseModel):
 
 
 class Hypothesis(BaseModel):
-    id: UUID = Field(description="Unique identifier for the Hypothesis")
-    subject: str = Field(description="What the Hypothesis is about (Reference or Text)")
+    id: UUID = Field(
+        default_factory=uuid4,
+        description="Unique identifier for the Hypothesis, assigned when it is proposed",
+    )
+    source_id: str = Field(
+        min_length=1,
+        description="Id of the source block the statement came from (same as Passage.source_id)",
+    )
+    subject: str | None = Field(
+        default=None,
+        description="What the Hypothesis is about (Reference or Text). None when the sentence has no grammatical subject",
+    )
     statement: str = Field(
         frozen=True,
-        description="The unverified proposition under evaluation. Immutable",
+        description="The unverified proposition, as written in the source sentence. Immutable",
     )
-    scope: tuple[str, ...] = Field(
-        frozen=True,
-        description="Non-temporal context in which the proposition would hold. Immutable",
+    negated: bool = Field(
+        default=False,
+        description="True when the statement is negated, otherwise false/unknown.",
     )
-    sensitivity: FactSensitivity = Field(description="Access classification level")
-    confidence: Optional[float] = Field(
+    condition: str | None = Field(
         default=None,
-        ge=0.0,
-        le=1.0,
-        description="Current internal estimate (0 to 1) used for ranking, not for verification",
+        description="The 'if' part of a conditional statement, kept apart from the proposition.",
+        examples=["traffic spikes", None],
+    )
+    sensitivity: FactSensitivity = Field(
+        description="Access classification level (ABAC)"
+    )
+    score: Optional[float] = Field(
+        default=None,
+        description="The source's own accuracy estimate, copied from the request's metadata score. None when the caller sends none",
     )
     status: HypothesisStatus = Field(
-        description="Current status (proposed, confirmed, adopted, refuted, abandoned)"
+        default=HypothesisStatus.PROPOSED,
+        description="Current status (proposed, confirmed, adopted, refuted, abandoned). Starts as proposed",
     )
     created_at: datetime = Field(
-        description="Timestamp when the Hypothesis was created"
+        default_factory=lambda: datetime.now(timezone.utc),
+        description="Timestamp when the Hypothesis was created (UTC)",
     )
     created_by: SourceType = Field(
-        description="Actor (User / Agent / System) who proposed the Hypothesis"
+        description="Where the statement came from (User / Agent / System), mapped from the request's source type"
     )
 
 
@@ -190,4 +213,25 @@ class Premise(BaseModel):
     created_at: datetime = Field(description="Timestamp when the Premise was recorded")
     created_by: SourceType = Field(
         description="Actor (User / Agent / System) who adopted the Premise"
+    )
+
+
+class Passage(BaseModel):
+    """Source passage container grouping extracted hypotheses and provenance metadata."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    source_id: str = Field(
+        ...,
+        min_length=1,
+        description="Identifier for the source document/passage origin (e.g., 'A').",
+        examples=["A"],
+    )
+    hypotheses: list[Hypothesis] = Field(
+        default_factory=list,
+        description="Hypotheses extracted from this passage.",
+    )
+    source_metadata: dict[str, float | str] = Field(
+        default_factory=dict,
+        description="Arbitrary provenance metadata for the source passage (e.g., document title, URL, timestamp).",
     )

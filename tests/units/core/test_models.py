@@ -52,17 +52,14 @@ def make_fact(
 
 def make_hypothesis(
     statement: str = "Cache hit rate can exceed 95%",
-    scope: list[str] | None = None,
-    confidence: float | None = 0.85,
     status: HypothesisStatus = HypothesisStatus.PROPOSED,
 ) -> Hypothesis:
     return Hypothesis(
         id=uuid4(),
+        source_id="block-1",
         subject="Cache Service",
         statement=statement,
-        scope=scope if scope is not None else ["production"],
         sensitivity=FactSensitivity.PUBLIC,
-        confidence=confidence,
         status=status,
         created_at=datetime.now(timezone.utc),
         created_by=SourceType.AGENT,
@@ -154,24 +151,41 @@ def test_fingerprint_equal_on_mixed_casing_and_outer_spaces(sample_source: Sourc
     assert fact1.fingerprint == fact2.fingerprint
 
 
-def test_hypothesis_confidence_validation():
+def test_hypothesis_defaults_at_birth():
+    h = Hypothesis(
+        source_id="block-1",
+        subject="cluster",
+        statement="The cluster runs 3 replicas.",
+        sensitivity=FactSensitivity.PUBLIC,
+        created_by=SourceType.SYSTEM,
+    )
+    assert h.status == HypothesisStatus.PROPOSED
+    assert h.score is None
+    assert h.negated is False
+    assert h.condition is None
+    assert h.id is not None
+    assert h.created_at.tzinfo is not None
+
+
+def test_hypothesis_requires_source_id():
     with pytest.raises(ValidationError):
-        make_hypothesis(confidence=1.5)
-    with pytest.raises(ValidationError):
-        make_hypothesis(confidence=-0.1)
+        Hypothesis(
+            source_id="",
+            subject="cluster",
+            statement="The cluster runs 3 replicas.",
+            sensitivity=FactSensitivity.PUBLIC,
+            created_by=SourceType.SYSTEM,
+        )
 
 
 def test_hypothesis_immutable_fields():
     hypothesis = make_hypothesis()
     with pytest.raises(ValidationError):
         setattr(hypothesis, "statement", "Modified hypothesis statement")
-    with pytest.raises(ValidationError):
-        setattr(hypothesis, "scope", ["staging"])
 
 
 def test_hypothesis_creation_and_status():
-    h = make_hypothesis(confidence=None, status=HypothesisStatus.CONFIRMED)
-    assert h.confidence is None
+    h = make_hypothesis(status=HypothesisStatus.CONFIRMED)
     assert h.status == HypothesisStatus.CONFIRMED
 
 

@@ -33,41 +33,41 @@ User: Since server `srv-prod-01` is running, why are you reporting that SSL Cert
 #### Fact 1: Operational Status of Server `srv-prod-01`
 * **Fact Subject:** Operational State of Server `srv-prod-01`
 * **Logical Representation:** $P_1 \land \neg P_1$
-* **Claims:**
-  * **Claim 1.1:**
+* **Hypotheses:**
+  * **Hypothesis 1.1:**
     * **Source:** Chat History
     * **Statement:** `"Server srv-prod-01 IS RUNNING."`
     * **Logical State:** $P_1$
-  * **Claim 1.2:**
+  * **Hypothesis 1.2:**
     * **Source:** Retrieved Information (RAG Context)
     * **Statement:** `"Server srv-prod-01 IS NOT RUNNING. (System State: Terminated)"`
     * **Logical State:** $\neg P_1$
-  * **Claim 1.3:**
+  * **Hypothesis 1.3:**
     * **Source:** User Prompt
     * **Statement:** `"Since server srv-prod-01 is running..."`
     * **Logical State:** $P_1$
-* **Conflict Analysis:** Claims 1.1 and 1.3 ($P_1$) directly contradict Claim 1.2 ($\neg P_1$). A binary system operational state cannot be simultaneously running ($1$) and not running ($0$).
+* **Conflict Analysis:** Hypotheses 1.1 and 1.3 ($P_1$) directly contradict Hypothesis 1.2 ($\neg P_1$). A binary system operational state cannot be simultaneously running ($1$) and not running ($0$).
 
 #### Fact 2: Validity Status of SSL Certificate #402
 * **Fact Subject:** Validity State of Certificate #402
 * **Logical Representation:** $P_2 \land \neg P_2$
-* **Claims:**
-  * **Claim 2.1:**
+* **Hypotheses:**
+  * **Hypothesis 2.1:**
     * **Source:** Retrieved Information (RAG Context)
     * **Statement:** `"SSL Certificate #402 IS VALID. (Expiration: 90 days remaining)"`
     * **Logical State:** $P_2$
-  * **Claim 2.2:**
+  * **Hypothesis 2.2:**
     * **Source:** User Prompt
     * **Statement:** `"...why are you reporting that SSL Certificate #402 IS NOT VALID?"`
     * **Logical State:** $\neg P_2$
-* **Conflict Analysis:** Claim 2.1 ($P_2$) directly contradicts Claim 2.2 ($\neg P_2$). A digital certificate's validation status is strictly boolean; it cannot be valid and invalid at the same time.
+* **Conflict Analysis:** Hypothesis 2.1 ($P_2$) directly contradicts Hypothesis 2.2 ($\neg P_2$). A digital certificate's validation status is strictly boolean; it cannot be valid and invalid at the same time.
 
 ## output
 
 Below is the structured output categorizing each detected contradiction into its domain field, along with the detection confidence score and supportive rationale.
 
 Example 1:
-| Contradiction Type | Score | Primary Conflict Sources | Supporting Claims (Group 1) | Contradicting Claims (Group 2) |
+| Contradiction Type | Score | Primary Conflict Sources | Supporting Hypotheses (Group 1) | Contradicting Hypotheses (Group 2) |
 | --- | --- | --- | --- | --- |
 | Strict Contradiction | 0.98 | Chat History / User Prompt vs. RAG Context | • **Chat History:** *"Server srv-prod-01 IS RUNNING."* ($P_1$); **User Prompt:** *"Since server srv-prod-01 is running..."* ($P_1$) | • **RAG Context:** *"Server srv-prod-01 IS NOT RUNNING. (System State: Terminated)"* ($\neg P_1$) |
 | Strict Contradiction | 0.95 | RAG Context vs. User Prompt | • **RAG Context:** *"SSL Certificate #402 IS VALID. (Expiration: 90 days remaining)"* ($P_2$) | • **User Prompt:** *"...why are you reporting that SSL Certificate #402 IS NOT VALID?"* ($\neg P_2$) |
