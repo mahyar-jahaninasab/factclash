@@ -153,7 +153,10 @@ class Hypothesis(BaseModel):
         min_length=1,
         description="Id of the source block the statement came from (same as Passage.source_id)",
     )
-    subject: str = Field(description="What the Hypothesis is about (Reference or Text)")
+    subject: str | None = Field(
+        default=None,
+        description="What the Hypothesis is about (Reference or Text). None when the sentence has no grammatical subject",
+    )
     statement: str = Field(
         frozen=True,
         description="The unverified proposition, as written in the source sentence. Immutable",

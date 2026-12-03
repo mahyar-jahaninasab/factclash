@@ -194,7 +194,7 @@ Verification decides what a Hypothesis becomes:
 | --- | --- | --- |
 | id | Unique ID | Unique identifier, assigned when the Hypothesis is proposed |
 | source_id | Reference to Source | The source block the statement came from (the id of the request's context block, same as its Passage) |
-| subject | Reference or Text | What the Hypothesis is about |
+| subject | Reference / Text / Null | What the Hypothesis is about. Null when the sentence has no grammatical subject (e.g. "CPU usage at 95%.") |
 | statement | Text | The proposition, as written in the source sentence. Immutable |
 | negated | Boolean | True when the statement is negated. Default false |
 | condition | Text / Null | The "if" part of a conditional statement, kept apart from the proposition |
