@@ -42,7 +42,7 @@ def test_hypothesis_inheritance_from_passages(nlp):
 
 
 def test_negated_hypothesis(nlp):
-    passages = ["srv-prod-01 is running", "srv-prod-01 is not running"]
+    passages = ["Server srv-prod-01 IS RUNNING.", "Server srv-prod-01 IS NOT RUNNING."]
 
     extractor = SentenceHypothesisExtractor(nlp)
     hypotheses = extractor.extract_hypotheses(passages)
@@ -83,7 +83,7 @@ def test_non_hypothesis_statements(nlp):
     assert len(hypotheses) == 0
 
 
-def test_hypothesis_without_a_subject(nlp):
+def test_weak_hypothesis(nlp):
     passages = ["The nightly backup might be running late."]
 
     extractor = SentenceHypothesisExtractor(nlp)
@@ -92,8 +92,7 @@ def test_hypothesis_without_a_subject(nlp):
     assert hypotheses[0].statement == passages[0]
     assert hypotheses[0].subject == "The nightly backup"
 
-
-def test_weak_hypothesis(nlp):
+def test_hypothesis_without_a_subject(nlp):
     passages = ["Latency above 300 ms since Monday."]
 
     extractor = SentenceHypothesisExtractor(nlp)
