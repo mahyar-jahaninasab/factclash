@@ -52,14 +52,14 @@ def test_negated_hypothesis(nlp):
 
 
 def test_hypothesis_has_subject(nlp):
-    passages = ["Hannah is going to buy some stuff", "Cluster 3/5 replicas"]
+    passages = ["The cluster runs 5 replicas.", "The cluster runs 3 replicas."]
 
     extractor = SentenceHypothesisExtractor(nlp)
     hypotheses = extractor.extract_hypotheses(passages)
 
-    assert hypotheses[0].subject == "Hannah"
+    assert hypotheses[0].subject == "The cluster"
     assert hypotheses[0].statement == passages[0]
-    assert hypotheses[1].subject == "Cluster 3/5"
+    assert hypotheses[1].subject == "The cluster"
     assert hypotheses[1].statement == passages[1]
 
 
@@ -71,10 +71,11 @@ def test_hypothesis_condition_extracted(nlp):
 
     assert hypotheses[0].condition == "If traffic spikes"
     assert hypotheses[0].subject == "the cluster"
+    assert hypotheses[0].statement == passages[0]
 
 
 def test_non_hypothesis_statements(nlp):
-    passages = ["How are you doing today?"]
+    passages = ["How are you doing today?", "Restart the server.", "hello"]
 
     extractor = SentenceHypothesisExtractor(nlp)
     hypotheses = extractor.extract_hypotheses(passages)
@@ -82,7 +83,7 @@ def test_non_hypothesis_statements(nlp):
     assert len(hypotheses) == 0
 
 
-def test_weak_hypothesis(nlp):
+def test_hypothesis_without_a_subject(nlp):
     passages = ["The nightly backup might be running late."]
 
     extractor = SentenceHypothesisExtractor(nlp)
@@ -91,4 +92,11 @@ def test_weak_hypothesis(nlp):
     assert hypotheses[0].statement == passages[0]
     assert hypotheses[0].subject == "The nightly backup"
 
-    # TO_DO: check the confidence which we can confirm it or not
+
+def test_weak_hypothesis(nlp):
+    passages = ["Latency above 300 ms since Monday."]
+
+    extractor = SentenceHypothesisExtractor(nlp)
+    hypotheses = extractor.extract_hypotheses(passages)
+
+    assert hypotheses[0].subject is None
