@@ -12,6 +12,7 @@ from factclash.core.models import (
     SourceType,
     CurrentFactStatus,
     Hypothesis,
+    HypothesesBlock,
     HypothesisStatus,
     Premise,
     PremiseStatus,
@@ -56,10 +57,8 @@ def make_hypothesis(
 ) -> Hypothesis:
     return Hypothesis(
         id=uuid4(),
-        source_id="block-1",
         subject="Cache Service",
         statement=statement,
-        sensitivity=FactSensitivity.PUBLIC,
         status=status,
         created_at=datetime.now(timezone.utc),
         created_by=SourceType.AGENT,
@@ -153,10 +152,8 @@ def test_fingerprint_equal_on_mixed_casing_and_outer_spaces(sample_source: Sourc
 
 def test_hypothesis_defaults_at_birth():
     h = Hypothesis(
-        source_id="block-1",
         subject="cluster",
         statement="The cluster runs 3 replicas.",
-        sensitivity=FactSensitivity.PUBLIC,
         created_by=SourceType.SYSTEM,
     )
     assert h.status == HypothesisStatus.PROPOSED
@@ -167,15 +164,9 @@ def test_hypothesis_defaults_at_birth():
     assert h.created_at.tzinfo is not None
 
 
-def test_hypothesis_requires_source_id():
+def test_hypotheses_block_requires_source_id():
     with pytest.raises(ValidationError):
-        Hypothesis(
-            source_id="",
-            subject="cluster",
-            statement="The cluster runs 3 replicas.",
-            sensitivity=FactSensitivity.PUBLIC,
-            created_by=SourceType.SYSTEM,
-        )
+        HypothesesBlock(source_id="", hypotheses=[])
 
 
 def test_hypothesis_immutable_fields():

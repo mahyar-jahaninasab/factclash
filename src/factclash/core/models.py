@@ -21,6 +21,20 @@ class SourceType(Enum):
     AGENT = "agent"
     SYSTEM = "system"
 
+    @classmethod
+    def from_api_source(cls, api_source: str) -> "SourceType":
+        """Map an API source type value ("retrieval", "search", "generation", "prompt")."""
+        mapping = {
+            "retrieval": cls.SYSTEM,
+            "search": cls.SYSTEM,
+            "generation": cls.AGENT,
+            "prompt": cls.USER,
+        }
+        try:
+            return mapping[api_source]
+        except KeyError:
+            raise ValueError(f"Unknown API source type: {api_source!r}") from None
+
 
 class FactSensitivity(Enum):
     PUBLIC = "public"
@@ -149,10 +163,6 @@ class Hypothesis(BaseModel):
         default_factory=uuid4,
         description="Unique identifier for the Hypothesis, assigned when it is proposed",
     )
-    source_id: str = Field(
-        min_length=1,
-        description="Id of the source block the statement came from (same as Passage.source_id)",
-    )
     subject: str | None = Field(
         default=None,
         description="What the Hypothesis is about (Reference or Text). None when the sentence has no grammatical subject",
@@ -169,9 +179,6 @@ class Hypothesis(BaseModel):
         default=None,
         description="The 'if' part of a conditional statement, kept apart from the proposition.",
         examples=["traffic spikes", None],
-    )
-    sensitivity: FactSensitivity = Field(
-        description="Access classification level (ABAC)"
     )
     score: Optional[float] = Field(
         default=None,
@@ -216,22 +223,20 @@ class Premise(BaseModel):
     )
 
 
-class Passage(BaseModel):
-    """Source passage container grouping extracted hypotheses and provenance metadata."""
+class HypothesesBlock(BaseModel):
+    """Container grouping extracted hypotheses and provenance metadata."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    source_id: str = Field(
+    source_id: UUID = Field(
         ...,
-        min_length=1,
-        description="Identifier for the source document/passage origin (e.g., 'A').",
-        examples=["A"],
+        description="Id of the request block the hypotheses came from",
     )
     hypotheses: list[Hypothesis] = Field(
         default_factory=list,
-        description="Hypotheses extracted from this passage.",
+        description="Hypotheses extracted from this block's passages.",
     )
     source_metadata: dict[str, float | str] = Field(
         default_factory=dict,
-        description="Arbitrary provenance metadata for the source passage (e.g., document title, URL, timestamp).",
+        description="The block's metadata (e.g. score, provider). Empty when the caller sends none.",
     )
