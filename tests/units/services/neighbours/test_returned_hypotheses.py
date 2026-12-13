@@ -41,3 +41,15 @@ def test_dont_return_my_id():
     assert h1 not in results
     assert h2 in results
     assert len(results) == 1
+
+
+def test_empty_hypothesis():
+    h1 = Hypothesis(
+        subject="Coffee",
+        statement="Coffee raises blood pressure.",
+        created_by=SourceType.AGENT,
+    )
+    search = NeighbourSearch()
+    result = search.exclude_self(h1, [])
+
+    assert len(result) == 0

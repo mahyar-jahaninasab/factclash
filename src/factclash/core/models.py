@@ -240,3 +240,14 @@ class HypothesesBlock(BaseModel):
         default_factory=dict,
         description="The block's metadata (e.g. score, provider). Empty when the caller sends none.",
     )
+
+
+class EmbeddedHypothesis(BaseModel):
+    hypothesis_id: UUID = Field(
+        ..., description="Unique identifier of the source hypothesis."
+    )
+    vector: list[float] = Field(
+        ...,
+        min_length=1,
+        description="Dense embedding vector representing the hypothesis.",
+    )
