@@ -1,9 +1,6 @@
-from factclash.core.neighbours import Cluster
+from factclash.core.neighbours import HypothesisClustering
 
 
-class ScikitCluster(Cluster):
-    def __init__(self) -> None:
-        super().__init__()
-
-        def fit(self, items):
-            return items
+class ScikitCluster(HypothesisClustering):
+    def fit(self, items):
+        return items

@@ -92,6 +92,7 @@ def test_weak_hypothesis(nlp):
     assert hypotheses[0].statement == passages[0]
     assert hypotheses[0].subject == "The nightly backup"
 
+
 def test_hypothesis_without_a_subject(nlp):
     passages = ["Latency above 300 ms since Monday."]
 
