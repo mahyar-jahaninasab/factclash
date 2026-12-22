@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 from spacy.language import Language
 from spacy.tokens import Span
 
@@ -83,6 +85,7 @@ class SentenceHypothesisExtractor(HypothesisExtractor):
                     break
 
         return HypothesisParts(
+            id=uuid4(),
             subject=subject,
             negated=negated,
             condition=condition,
@@ -94,7 +97,7 @@ class SentenceHypothesisExtractor(HypothesisExtractor):
         doc = self.nlp(cleaned)
         sents = list(doc.sents)
         if not sents:
-            return HypothesisParts(statement=cleaned)
+            return HypothesisParts(id=uuid4(), statement=cleaned)
         return self._analyze_span(sents[0])
 
     def extract_hypotheses(self, texts: list[str]) -> list[HypothesisParts]:

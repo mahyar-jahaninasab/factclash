@@ -1,9 +1,14 @@
 from abc import ABC, abstractmethod
+from uuid import UUID, uuid4
 
 from pydantic import BaseModel, Field
 
 
 class HypothesisParts(BaseModel):
+    id: UUID = Field(
+        default=uuid4(),
+        description="ID used to track embedded hypothesis and parts through the system",
+    )
     subject: str | None = Field(
         default=None,
         description=(

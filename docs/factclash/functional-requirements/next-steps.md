@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Date | 2026-11-21, updated 2026-11-25 and 2026-11-28 |
+| Date | 2026-11-21, updated 2026-11-25, 2026-11-28 and 2026-12-21 |
 | Author(s) | mahyar |
 | Status | Draft |
 
@@ -24,8 +24,8 @@ It works in four stages. Each stage ships as its own release, with its own numbe
 ### 2.1 Watch: detect clashes
 
 - **In:** the context about to be sent to an LLM, as passages plus their source details.
-- **Steps:** check each sentence of each passage and skip the ones the rules can't read reliably (fragments, no subject, a pronoun with nothing earlier in the passage to point to, text cut mid-sentence, noisy text), recording why → turn the rest into hypotheses with spaCy rules (each hypothesis holds its subject, the original sentence as its statement, whether it is negated, the condition of "if X then Y" statements, and a confidence; hypotheses are grouped by the passage they came from) → pair only the hypotheses that talk about the same thing → screen each pair with rules (quantities, simple strict contradictions) → flag the pairs that clash.
-- **Same thing, by meaning:** pairing decides whether two hypotheses are about the same thing by meaning, not by exact wording. It must still keep apart words that look alike but mean different things in a domain ("shall" / "should", "flammable" / "combustible").
+- **Steps:** check each sentence of each passage and skip the ones the rules can't read reliably (fragments, no subject, a pronoun with nothing earlier in the passage to point to, text cut mid-sentence, noisy text), recording why → turn the rest into hypotheses with spaCy rules (each hypothesis holds its subject, the original sentence as its statement, whether it is negated, the condition of "if X then Y" statements, and a confidence; hypotheses are grouped by the passage they came from) → group the hypotheses by meaning into clusters that are kept across requests → pair only the hypotheses inside the same cluster → screen each pair with rules (quantities, simple strict contradictions) → flag the pairs that clash.
+- **Same thing, by meaning:** pairing decides whether two hypotheses are about the same thing by meaning, not by exact wording. It must still keep apart words that look alike but mean different things in a domain ("shall" / "should", "flammable" / "combustible"). Each hypothesis becomes a vector. HDBSCAN groups close vectors into clusters; between full runs, a new hypothesis joins the clusters it is close to by semantic search; a full run re-clusters everything when the unclustered hypotheses can form a cluster or the clusters have grown a lot (decision 14, [overview.md §3.1](../solution-architecture-documents/overview.md)).
 - **Why check sentences first:** FactClash gets passages, not whole documents, cut by someone else's retriever, parser or scraper. A wrong hypothesis creates false clashes, so a sentence the rules can't read gives no hypothesis, and the skip counts show when a costlier fallback is worth it.
 - **Why pair first:** checking every passage against every other grows quadratically. 20 passages already make 190 pairs [2].
 - **Out:** the API answers without the clash. Each flagged clash sets the flag on its Hypothesis and leaves one monitor record: the two hypotheses, their sources, the clash type, the score and how long each stage took.
@@ -41,7 +41,7 @@ It works in four stages. Each stage ships as its own release, with its own numbe
 
 ### 2.3 Remember: a graph of verified facts
 
-- Context, facts, premises, hypotheses and judge decisions are stored in PostgreSQL. pgvector finds entries that mean the same thing, which drives de-duplication, recurring-clash detection, the candidate pairs in 2.1, and similarity retrieval.
+- Context, facts, premises, hypotheses and judge decisions are stored in PostgreSQL. (Hypotheses, their vectors and their cluster memberships are already stored from v0.1.0; this release adds the rest.) pgvector finds entries that mean the same thing, which drives de-duplication, recurring-clash detection, the candidate pairs in 2.1, and similarity retrieval.
 - In parallel, verified facts are written to a graph in Neo4j: entity, attribute, value, source, valid from and until. This is the GraphRAG a customer's RAG retrieves from, through an HTTP endpoint and an MCP tool.
 - A small GraphRAG demo client answers the same questions with and without the verified graph, so the difference can be measured.
 
@@ -76,7 +76,7 @@ A first search (2026-11-21) found no packaged open-source tool that does all thr
 | 0 | sits in the layer layout from [overview.md](../solution-architecture-documents/overview.md), with no change in behaviour and all tests green | S | CD-37 |
 | 1 | turns each passage of a request into hypotheses (its subject, the original sentence as the statement, negation, the condition of if-then statements, its source id and the source's score), grouped by passage with the passage's source id, with spaCy rules, tested on the spec examples | M | CD-30 |
 | 1b | skips the sentences the rules can't read reliably and says why, so the skip rate per reason can be counted | S | CD-38 |
-| 2 | pairs only the hypotheses about the same thing, judged by meaning rather than exact wording, instead of every hypothesis with every other | M | CD-31 |
+| 2 | groups the hypotheses about the same thing into clusters, judged by meaning rather than exact wording, keeps them in PostgreSQL with pgvector across requests, and pairs only inside a cluster instead of every hypothesis with every other | L | CD-31, CD-39, CD-40, CD-41, CD-42 |
 | 3 | flags quantity clashes ("3 replicas" vs "5 replicas") with a score | M | CD-9 |
 | 4 | flags strict contradictions ("running" vs "not running") with rules and a score | M | CD-4 |
 | 5 | runs the screener behind the endpoint, sets the flag on the Hypothesis and writes one monitor record per clash, with per-stage latency | M | CD-21, CD-22 |
@@ -97,11 +97,11 @@ The small spaCy model learns online from stored judge decisions and takes the pa
 
 ## 5. Not before v0.1.0
 
-LLM judge, NLI model, PostgreSQL store, Neo4j graph, MCP, online learning, authentication, a UI or dashboard, languages other than English.
+LLM judge, NLI model, the full PostgreSQL store (v0.1.0 keeps only hypotheses, their vectors and their cluster memberships), Neo4j graph, MCP, online learning, authentication, a UI or dashboard, languages other than English.
 
 ## 6. Decisions and open questions
 
-### Decisions (2026-11-21, 3 updated and 9–11 added 2026-11-25, 12 added 2026-11-28, 13 added 2026-12-01)
+### Decisions (2026-11-21, 3 updated and 9–11 added 2026-11-25, 12 added 2026-11-28, 13 added 2026-12-01, 14 added 2026-12-21)
 
 1. **Release order:** Watch ships first. The judge and the store come in the next release.
 2. **Models:** a cascade from cheap to expensive: rules, small task models (spaCy NER, a clash-type classifier), a small LLM for reasoning cases, and the large LLM judge. The smaller models learn from the judge's decisions. A tier is added only when measurements show the one below falls short.
@@ -116,6 +116,7 @@ LLM judge, NLI model, PostgreSQL store, Neo4j graph, MCP, online learning, authe
 11. **Sentence checks:** the checks that need no number (root is not a verb, no subject, pronoun subject with nothing before it, cut mid-sentence, words the parser couldn't classify) and the ones with a threshold (sentence length, share of lowercase letters, out-of-vocabulary rate). Thresholds come from measurement, never from a guess.
 12. **spaCy model:** `en_core_web_md` from CD-30 on, replacing `en_core_web_sm`, because `sm` ships no word vectors and the extraction tests use a similarity check. Whether `md`'s vectors are good enough for matching hypotheses by meaning is still measured in CD-31.
 13. **Extraction fields:** a hypothesis from text records its subject, the original sentence as its statement, whether it is negated, the condition of "if X then Y" statements, the id of the source block it came from, and the source's own score when the caller sends one. A hypothesis has no confidence of its own; its status carries its lifecycle. Hypotheses are grouped by passage, and each passage holds its source id and source metadata. Hedged sentences ("might be running") become hypotheses too; a later step scores them low.
+14. **Clustering:** hypotheses are clustered by meaning with HDBSCAN, and the clusters are kept in PostgreSQL with pgvector across requests. Between full runs, a new hypothesis joins every cluster whose normalized score passes a threshold; the score counts the cluster's members with a similarity of 0.9 or more. It may sit in several clusters, and a screener may then compare it twice. If no cluster passes, it stays unclustered. A full run re-clusters every stored hypothesis, gives each one cluster or none, and replaces all memberships. It starts when the unclustered hypotheses can form a cluster of their own, or when the clustered hypotheses have grown by more than 40% through joins since the last run and the unclustered ones number about 70% of the smallest cluster. The first full run waits until 100 hypotheses are unclustered; until then nothing is clustered or paired, which is acceptable at launch. Cluster ids hold until the next full run, so nothing outside clustering keeps one. Which hypotheses a cluster holds is recorded in one place only, the memberships table.
 
 ### Still open
 
@@ -130,6 +131,8 @@ LLM judge, NLI model, PostgreSQL store, Neo4j graph, MCP, online learning, authe
 - Is `en_core_web_md` good enough for matching hypotheses by meaning (CD-31), or does it need the large model or a sentence-embedding model? To be measured on pairs that look alike but must stay apart ("shall" / "should", "flammable" / "combustible", "is running" / "is not running").
 - Beam-search NER: worth configuring when we train our own NER (CD-36, v0.3.0), so the gate can use entity confidence?
 - Pronoun subjects ("It must be renewed every 90 days."): a single passage can't say what "it" is, so v0.1.0 skips them. Could a request carry the passage before it?
+- Join score (decision 14): the number of members with a similarity of 0.9 or more is one of its two factors. What is the second, how are the two normalized, and which threshold joins? (Until decided, CD-42 uses the share of the cluster's members at 0.9 or more, and joins above 0.5.)
+- Are 0.9, 40%, 70% and 100 right on real data? To be measured on CD-39's labelled set.
 
 ## 7. References
 
