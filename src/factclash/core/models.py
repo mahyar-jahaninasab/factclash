@@ -229,7 +229,7 @@ class HypothesesBlock(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     source_id: UUID = Field(
-        ...,
+        uuid4(),
         description="Id of the request block the hypotheses came from",
     )
     hypotheses: list[Hypothesis] = Field(
