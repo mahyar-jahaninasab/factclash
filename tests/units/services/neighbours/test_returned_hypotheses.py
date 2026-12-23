@@ -1,4 +1,4 @@
-from factclash.core.models import HypothesesBlock, Hypothesis, SourceType
+from factclash.core.models import Hypothesis, SourceType
 from factclash.services.neighbours.filter_hypotheses import NeighbourSearch
 
 
