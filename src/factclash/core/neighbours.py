@@ -42,27 +42,23 @@ class HypothesisClusteringResult(BaseModel):
 
 
 class HypothesisVectorStore(ABC):
-    """Abstract interface for storing and retrieving embedded hypotheses."""
+    "Abstract interface for storing and retrieving embedded hypotheses"
 
     @abstractmethod
-    def save(
-        self,
-        hypotheses: Sequence[EmbeddedHypothesis],
-        block: HypothesesBlock,
-    ) -> None:
-        """Persist embedded hypotheses associated with a hypotheses block."""
+    def save_vector(self, hypotheses: list[EmbeddedHypothesis]) -> None:
+        "Vectore storage for the EmbeddedHypothesis"
 
     @abstractmethod
-    def load(self, hypothesis_ids: Sequence[UUID]) -> list[EmbeddedHypothesis]:
-        """Retrieve embedded hypotheses matching the given IDs."""
+    def store_hypotheses(self, hypotheses: HypothesesBlock) -> None:
+        "Store new hypotheses always as unclustered"
 
     @abstractmethod
-    def find_neighbors(
-        self,
-        query_vector: Sequence[float],
-        threshold: float,
-    ) -> list[EmbeddedHypothesis]:
-        """Find embedded hypotheses within the similarity threshold of a query vector."""
+    def load_unclustered(self) -> list[EmbeddedHypothesis]:
+        "Return list of embedded hypothesis to assing a cluster using similarity"
+
+    @abstractmethod
+    def load_all(self) -> list[EmbeddedHypothesis]:
+        "Return list of all hypotheses for reclustering purposes"
 
 
 class HypothesisClusterer(ABC):
