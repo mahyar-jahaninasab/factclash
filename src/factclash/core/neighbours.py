@@ -1,83 +1,44 @@
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
-from typing import Self
 from uuid import UUID, uuid4
 
-import numpy as np
-from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sklearn.cluster import HDBSCAN
+from pydantic import BaseModel, ConfigDict, Field
 
 from factclash.core.models import EmbeddedHypothesis, HypothesesBlock
+
+
+class HypothesisCluster(BaseModel):
+    """A single cluster label and the IDs of its member hypotheses."""
+
+    model_config = ConfigDict(frozen=True)
+
+    label: int = Field(
+        ...,
+        description="Temporary integer label identifying the cluster.",
+    )
+    hypothesis_ids: list[UUID] = Field(
+        ...,
+        description="IDs of the hypotheses assigned to this cluster.",
+    )
 
 
 class HypothesisClusteringResult(BaseModel):
     """Result of clustering a collection of embedded hypotheses."""
 
-    model_config = ConfigDict(
-        frozen=True,
-        arbitrary_types_allowed=True,
-    )
+    model_config = ConfigDict(frozen=True)
 
-    hypotheses: tuple[EmbeddedHypothesis, ...] = Field(
-        ...,
-        description="Ordered tuple of embedded hypotheses included in the clustering result.",
-    )
-    labels: np.ndarray = Field(
-        ...,
-        description="Cluster label assigned to each hypothesis, aligned by index with hypotheses.",
-    )
     id: UUID = Field(
         default_factory=uuid4,
-        description="Unique identifier scoped to this clustering result.",
+        description="Unique identifier for this clustering result.",
     )
-    centroids: np.ndarray | None = Field(
-        default=None,
-        description="Optional array of cluster centroid vectors computed by the estimator.",
+    clusters: list[HypothesisCluster] = Field(
+        ...,
+        description="Clusters formed from the embedded hypotheses.",
     )
-    membership_probabilities: np.ndarray | None = Field(
-        default=None,
-        description="Optional array of cluster membership probabilities for each hypothesis.",
+    unclustered_hypothesis_ids: list[UUID] = Field(
+        ...,
+        description="IDs of unclustered (noise) hypotheses with label -1.",
     )
-
-    @model_validator(mode="after")
-    def validate_clustering_arrays(self) -> Self:
-        hypothesis_count = len(self.hypotheses)
-
-        if self.labels.ndim != 1 or len(self.labels) != hypothesis_count:
-            raise ValueError(
-                f"Expected a 1D labels array of length {hypothesis_count}, "
-                f"but received shape {self.labels.shape}."
-            )
-
-        if self.membership_probabilities is not None and (
-            self.membership_probabilities.ndim != 1
-            or len(self.membership_probabilities) != hypothesis_count
-        ):
-            raise ValueError(
-                f"Expected a 1D membership_probabilities array of length {hypothesis_count}, "
-                f"but received shape {self.membership_probabilities.shape}."
-            )
-
-        return self
-
-    @classmethod
-    def from_estimator(
-        cls,
-        estimator: HDBSCAN,
-        hypotheses: Sequence[EmbeddedHypothesis],
-    ) -> Self:
-        """Create a clustering result from a fitted HDBSCAN estimator."""
-        if not hasattr(estimator, "labels_"):
-            raise ValueError(
-                "HDBSCAN estimator must be fitted before creating a clustering result."
-            )
-
-        return cls(
-            hypotheses=tuple(hypotheses),
-            labels=estimator.labels_,
-            centroids=getattr(estimator, "centroids_", None),
-            membership_probabilities=getattr(estimator, "probabilities_", None),
-        )
 
 
 class HypothesisVectorStore(ABC):
@@ -88,17 +49,20 @@ class HypothesisVectorStore(ABC):
         self,
         hypotheses: Sequence[EmbeddedHypothesis],
         block: HypothesesBlock,
-    ) -> None: ...
+    ) -> None:
+        """Persist embedded hypotheses associated with a hypotheses block."""
 
     @abstractmethod
-    def load(self, hypothesis_ids: Sequence[UUID]) -> list[EmbeddedHypothesis]: ...
+    def load(self, hypothesis_ids: Sequence[UUID]) -> list[EmbeddedHypothesis]:
+        """Retrieve embedded hypotheses matching the given IDs."""
 
     @abstractmethod
-    def find_neighbours(
+    def find_neighbors(
         self,
         query_vector: Sequence[float],
         threshold: float,
-    ) -> list[EmbeddedHypothesis]: ...
+    ) -> list[EmbeddedHypothesis]:
+        """Find embedded hypotheses within the similarity threshold of a query vector."""
 
 
 class HypothesisClusterer(ABC):
@@ -108,14 +72,17 @@ class HypothesisClusterer(ABC):
     def cluster(
         self,
         hypotheses: Sequence[EmbeddedHypothesis],
-    ) -> HypothesisClusteringResult: ...
+    ) -> HypothesisClusteringResult:
+        """Group embedded hypotheses into clusters."""
 
 
 class TextEmbedder(ABC):
     """Abstract interface for converting text into vector embeddings."""
 
     @abstractmethod
-    def encode(self, text: str) -> list[float]: ...
+    def encode(self, text: str) -> list[float]:
+        """Convert a single text string into a vector embedding."""
 
     @abstractmethod
-    def encode_batch(self, texts: Sequence[str]) -> list[list[float]]: ...
+    def encode_batch(self, texts: Sequence[str]) -> list[list[float]]:
+        """Convert a sequence of text strings into vector embeddings."""
