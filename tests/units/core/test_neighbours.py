@@ -1,4 +1,4 @@
-from typing import Sequence
+import pytest
 
 from factclash.core.models import EmbeddedHypothesis, HypothesesBlock
 from factclash.core.neighbours import (
@@ -7,28 +7,18 @@ from factclash.core.neighbours import (
     HypothesisVectorStore,
     TextEmbedder,
 )
+from factclash.services.storage.manage_storage import HypothesisIngestor
 
 
 class FakeTextEmbedder(TextEmbedder):
-    """Test double for TextEmbedder.
-
-    Step 1 never calls the embedder (empty block short-circuits before
-    embedding); if the function under test does, fail loudly.
-    """
-
     def encode(self, text: str) -> list[float]:
         raise NotImplementedError("FakeTextEmbedder.encode not needed in step 1")
 
-    def encode_batch(self, texts: Sequence[str]) -> list[list[float]]:
+    def encode_batch(self, texts: list[str]) -> list[list[float]]:
         raise NotImplementedError("FakeTextEmbedder.encode_batch not needed in step 1")
 
 
 class InMemoryHypothesisVectorStore(HypothesisVectorStore):
-    """Test double for HypothesisVectorStore.
-
-    Only load_all has real behaviour in step 1: an empty store returns [].
-    """
-
     def __init__(self) -> None:
         self._embedded: EmbeddedHypothesis = EmbeddedHypothesis(
             hypothesis_id=[], vector=[[]]
@@ -53,3 +43,17 @@ class FakeHypothesisClusterer(HypothesisClusterer):
         hypotheses: EmbeddedHypothesis,
     ) -> HypothesisClusteringResult:
         raise NotImplementedError("FakeHypothesisClusterer.cluster not needed yet")
+
+
+@pytest.fixture()
+def hypothesis_ingestor():
+    vs = InMemoryHypothesisVectorStore()
+    c = FakeHypothesisClusterer()
+    embed = FakeTextEmbedder()
+    return HypothesisIngestor(vs, c, embed)
+
+
+def test_save_new_hypotheses_is_empty(hypothesis_ingestor):
+    block = HypothesesBlock()
+    result = hypothesis_ingestor.save_new_hypotheses(block)
+    assert result.clusters == []
