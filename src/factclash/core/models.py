@@ -243,10 +243,10 @@ class HypothesesBlock(BaseModel):
 
 
 class EmbeddedHypothesis(BaseModel):
-    hypothesis_id: UUID = Field(
+    hypothesis_id: list[UUID] = Field(
         ..., description="Unique identifier of the source hypothesis."
     )
-    vector: list[float] = Field(
+    vector: list[list[float]] = Field(
         ...,
         min_length=1,
         description="Dense embedding vector representing the hypothesis.",

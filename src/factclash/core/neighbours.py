@@ -1,5 +1,4 @@
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -35,17 +34,13 @@ class HypothesisClusteringResult(BaseModel):
         ...,
         description="Clusters formed from the embedded hypotheses.",
     )
-    unclustered_hypothesis_ids: list[UUID] = Field(
-        ...,
-        description="IDs of unclustered (noise) hypotheses with label -1.",
-    )
-
+    
 
 class HypothesisVectorStore(ABC):
     "Abstract interface for storing and retrieving embedded hypotheses"
 
     @abstractmethod
-    def save_vector(self, hypotheses: list[EmbeddedHypothesis]) -> None:
+    def save_vector(self, hypotheses: EmbeddedHypothesis) -> None:
         "Vectore storage for the EmbeddedHypothesis"
 
     @abstractmethod
@@ -53,11 +48,11 @@ class HypothesisVectorStore(ABC):
         "Store new hypotheses always as unclustered"
 
     @abstractmethod
-    def load_unclustered(self) -> list[EmbeddedHypothesis]:
+    def load_unclustered(self) -> EmbeddedHypothesis:
         "Return list of embedded hypothesis to assing a cluster using similarity"
 
     @abstractmethod
-    def load_all(self) -> list[EmbeddedHypothesis]:
+    def load_all(self) -> EmbeddedHypothesis:
         "Return list of all hypotheses for reclustering purposes"
 
 
@@ -67,7 +62,7 @@ class HypothesisClusterer(ABC):
     @abstractmethod
     def cluster(
         self,
-        hypotheses: Sequence[EmbeddedHypothesis],
+        hypotheses: EmbeddedHypothesis,
     ) -> HypothesisClusteringResult:
         """Group embedded hypotheses into clusters."""
 
@@ -80,5 +75,5 @@ class TextEmbedder(ABC):
         """Convert a single text string into a vector embedding."""
 
     @abstractmethod
-    def encode_batch(self, texts: Sequence[str]) -> list[list[float]]:
+    def encode_batch(self, texts: list[str]) -> list[list[float]]:
         """Convert a sequence of text strings into vector embeddings."""
