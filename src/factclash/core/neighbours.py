@@ -34,7 +34,7 @@ class HypothesisClusteringResult(BaseModel):
         ...,
         description="Clusters formed from the embedded hypotheses.",
     )
-    
+
 
 class HypothesisVectorStore(ABC):
     "Abstract interface for storing and retrieving embedded hypotheses"
@@ -60,10 +60,7 @@ class HypothesisClusterer(ABC):
     """Abstract interface for clustering embedded hypotheses."""
 
     @abstractmethod
-    def cluster(
-        self,
-        hypotheses: EmbeddedHypothesis,
-    ) -> HypothesisClusteringResult:
+    def cluster(self, hypotheses: EmbeddedHypothesis) -> HypothesisClusteringResult:
         """Group embedded hypotheses into clusters."""
 
 

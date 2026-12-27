@@ -30,24 +30,26 @@ class InMemoryHypothesisVectorStore(HypothesisVectorStore):
     """
 
     def __init__(self) -> None:
-        self._embedded: list[EmbeddedHypothesis] = []
+        self._embedded: EmbeddedHypothesis = EmbeddedHypothesis(
+            hypothesis_id=[], vector=[[]]
+        )
 
-    def save_vector(self, hypotheses: list[EmbeddedHypothesis]) -> None:
+    def save_vector(self, hypotheses: EmbeddedHypothesis) -> None:
         raise NotImplementedError("save_vector not needed in step 1")
 
     def store_hypotheses(self, hypotheses: HypothesesBlock) -> None:
         raise NotImplementedError("store_hypotheses not needed in step 1")
 
-    def load_unclustered(self) -> list[EmbeddedHypothesis]:
+    def load_unclustered(self) -> EmbeddedHypothesis:
         raise NotImplementedError("load_unclustered not needed in step 1")
 
-    def load_all(self) -> list[EmbeddedHypothesis]:
-        return list(self._embedded)
+    def load_all(self) -> EmbeddedHypothesis:
+        return self._embedded
 
 
 class FakeHypothesisClusterer(HypothesisClusterer):
     def cluster(
         self,
-        hypotheses: Sequence[EmbeddedHypothesis],
+        hypotheses: EmbeddedHypothesis,
     ) -> HypothesisClusteringResult:
         raise NotImplementedError("FakeHypothesisClusterer.cluster not needed yet")

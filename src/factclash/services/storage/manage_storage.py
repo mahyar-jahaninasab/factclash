@@ -33,10 +33,7 @@ class HypothesisIngestor:
                 "Empty hypotheses block (source_id=%s); returning empty clustering result",
                 hypotheses_block.source_id,
             )
-            return HypothesisClusteringResult(
-                clusters=[]
-            )
-
+            return HypothesisClusteringResult(clusters=[])
 
         self._vector_store.store_hypotheses(hypotheses_block)
         logger.info(
@@ -57,21 +54,18 @@ class HypothesisIngestor:
         logger.info("Embedded %d hypotheses", len(vectors))
 
         embedded_hypotheses = EmbeddedHypothesis(
-                    hypothesis_id=hypothesis_ids,
-                    vector=vectors,
-                )
+            hypothesis_id=hypothesis_ids,
+            vector=vectors,
+        )
         self._vector_store.save_vector(embedded_hypotheses)
         logger.info("Saved %d vectors", len(vectors))
-        unclustered = HypothesisCluster(label = -1, 
-                                        hypothesis_ids = hypothesis_ids)
+        unclustered = HypothesisCluster(label=-1, hypothesis_ids=hypothesis_ids)
         return HypothesisClusteringResult(clusters=[unclustered])
-    
-    def clustering(self) -> HypothesisClusteringResult: 
+
+    def clustering(self) -> HypothesisClusteringResult:
         hypotheses = self._vector_store.load_all()
         return self._clusterer.cluster(hypotheses)
-    
+
     def blueprint(self, h: Hypothesis):
-        #To do define a universal blueprint for vectorizing the hypothesis 
+        # To do define a universal blueprint for vectorizing the hypothesis
         return h.statement
-
-
