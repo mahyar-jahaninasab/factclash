@@ -56,4 +56,4 @@ def hypothesis_ingestor():
 def test_save_new_hypotheses_is_empty(hypothesis_ingestor):
     block = HypothesesBlock()
     result = hypothesis_ingestor.save_new_hypotheses(block)
-    assert result.clusters == []
+    assert result is None

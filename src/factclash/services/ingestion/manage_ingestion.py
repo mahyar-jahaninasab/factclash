@@ -24,15 +24,13 @@ class HypothesisIngestor:
         self._clusterer = clusterer
         self._embedder = embedder
 
-    def save_new_hypotheses(
-        self, hypotheses_block: HypothesesBlock
-    ) -> HypothesisClusteringResult:
+    def save_new_hypotheses(self, hypotheses_block: HypothesesBlock) -> None:
         if not hypotheses_block.hypotheses:
             logger.info(
                 "Empty hypotheses block (source_id=%s); returning empty clustering result",
                 hypotheses_block.source_id,
             )
-            return HypothesisClusteringResult(clusters=[], unclustered=[])
+            return
 
         self._vector_store.store_hypotheses(hypotheses_block)
         logger.info(
@@ -58,7 +56,6 @@ class HypothesisIngestor:
         )
         self._vector_store.save_vector(embedded_hypotheses)
         logger.info("Saved %d vectors", len(vectors))
-        return HypothesisClusteringResult(clusters=[], unclustered=hypothesis_ids)
 
     def clustering(self) -> HypothesisClusteringResult:
         hypotheses = self._vector_store.load_all()
