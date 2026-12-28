@@ -7,7 +7,7 @@ from factclash.core.neighbours import (
     HypothesisVectorStore,
     TextEmbedder,
 )
-from factclash.services.storage.manage_storage import HypothesisIngestor
+from factclash.services.ingestion.manage_ingestion import HypothesisIngestor
 
 
 class FakeTextEmbedder(TextEmbedder):

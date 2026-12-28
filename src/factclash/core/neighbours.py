@@ -34,6 +34,10 @@ class HypothesisClusteringResult(BaseModel):
         ...,
         description="Clusters formed from the embedded hypotheses.",
     )
+    unclustered: list[UUID] = Field(
+        ...,
+        description="Hypotheses that stayed unclustered.",
+    )
 
 
 class HypothesisVectorStore(ABC):

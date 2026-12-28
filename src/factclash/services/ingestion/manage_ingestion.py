@@ -2,7 +2,6 @@ import logging
 
 from factclash.core.models import EmbeddedHypothesis, HypothesesBlock, Hypothesis
 from factclash.core.neighbours import (
-    HypothesisCluster,
     HypothesisClusterer,
     HypothesisClusteringResult,
     HypothesisVectorStore,
@@ -33,7 +32,7 @@ class HypothesisIngestor:
                 "Empty hypotheses block (source_id=%s); returning empty clustering result",
                 hypotheses_block.source_id,
             )
-            return HypothesisClusteringResult(clusters=[])
+            return HypothesisClusteringResult(clusters=[], unclustered=[])
 
         self._vector_store.store_hypotheses(hypotheses_block)
         logger.info(
@@ -59,8 +58,7 @@ class HypothesisIngestor:
         )
         self._vector_store.save_vector(embedded_hypotheses)
         logger.info("Saved %d vectors", len(vectors))
-        unclustered = HypothesisCluster(label=-1, hypothesis_ids=hypothesis_ids)
-        return HypothesisClusteringResult(clusters=[unclustered])
+        return HypothesisClusteringResult(clusters=[], unclustered=hypothesis_ids)
 
     def clustering(self) -> HypothesisClusteringResult:
         hypotheses = self._vector_store.load_all()
