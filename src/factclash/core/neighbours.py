@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -58,6 +59,20 @@ class HypothesisVectorStore(ABC):
     @abstractmethod
     def load_all(self) -> EmbeddedHypothesis:
         "Return list of all hypotheses for reclustering purposes"
+
+    @abstractmethod
+    def save(
+        self, hypotheses: Sequence[EmbeddedHypothesis], block: HypothesesBlock
+    ) -> None:
+        pass
+
+    @abstractmethod
+    def load_clusters(self) -> dict[int, tuple[UUID, ...]]:
+        pass
+
+    @abstractmethod
+    def replace_memberships(self, result: HypothesisClusteringResult) -> None:
+        pass
 
 
 class HypothesisClusterer(ABC):

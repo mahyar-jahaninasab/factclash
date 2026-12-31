@@ -1,4 +1,5 @@
-import pytest
+from collections.abc import Sequence
+from uuid import UUID
 
 from factclash.core.models import EmbeddedHypothesis, HypothesesBlock
 from factclash.core.neighbours import (
@@ -7,7 +8,7 @@ from factclash.core.neighbours import (
     HypothesisVectorStore,
     TextEmbedder,
 )
-from factclash.services.ingestion.manage_ingestion import HypothesisIngestor
+from factclash.services.clustering.save_new_hypotheses import save_new_hypotheses
 
 
 class FakeTextEmbedder(TextEmbedder):
@@ -36,6 +37,34 @@ class InMemoryHypothesisVectorStore(HypothesisVectorStore):
     def load_all(self) -> EmbeddedHypothesis:
         return self._embedded
 
+    def save(
+        self, hypotheses: Sequence[EmbeddedHypothesis], block: HypothesesBlock
+    ) -> None:
+        pass
+
+    def load_clusters(self) -> dict[int, tuple[UUID, ...]]:
+        raise NotImplementedError("load_clusters not needed in step 1")
+
+    def replace_memberships(self, result: HypothesisClusteringResult) -> None:
+        pass
+
+
+class RecordingVectorStore(InMemoryHypothesisVectorStore):
+    def __init__(self) -> None:
+        super().__init__()
+        self.write_calls: list[str] = []
+
+    def save_vector(self, hypotheses: EmbeddedHypothesis) -> None:
+        self.write_calls.append("save_vector")
+
+    def store_hypotheses(self, hypotheses: HypothesesBlock) -> None:
+        self.write_calls.append("store_hypotheses")
+
+    def save(
+        self, hypotheses: Sequence[EmbeddedHypothesis], block: HypothesesBlock
+    ) -> None:
+        self.write_calls.append("save")
+
 
 class FakeHypothesisClusterer(HypothesisClusterer):
     def cluster(
@@ -45,20 +74,18 @@ class FakeHypothesisClusterer(HypothesisClusterer):
         raise NotImplementedError("FakeHypothesisClusterer.cluster not needed yet")
 
 
-@pytest.fixture()
-def hypothesis_ingestor():
-    vs = InMemoryHypothesisVectorStore()
-    c = FakeHypothesisClusterer()
-    embed = FakeTextEmbedder()
-    return HypothesisIngestor(vs, c, embed)
-
-
-def test_save_new_hypotheses_is_empty(hypothesis_ingestor):
+def test_save_new_hypotheses_is_empty():
     block = HypothesesBlock()
-    result = hypothesis_ingestor.save_new_hypotheses(block)
+    result = save_new_hypotheses(
+        InMemoryHypothesisVectorStore(), FakeTextEmbedder(), block
+    )
     assert result is None
 
-def test_empty_block_saves_nothing(hypothesis_ingestor):
+
+def test_empty_block_saves_nothing():
     block = HypothesesBlock()
+    store = RecordingVectorStore()
 
+    save_new_hypotheses(store, FakeTextEmbedder(), block)
 
+    assert store.write_calls == []
