@@ -57,3 +57,8 @@ def test_save_new_hypotheses_is_empty(hypothesis_ingestor):
     block = HypothesesBlock()
     result = hypothesis_ingestor.save_new_hypotheses(block)
     assert result is None
+
+def test_empty_block_saves_nothing(hypothesis_ingestor):
+    block = HypothesesBlock()
+
+
